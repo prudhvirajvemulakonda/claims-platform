@@ -9,7 +9,7 @@ Backend first. Frontend only if time is left.
 - Java 25, Spring Boot, Maven wrapper
 - PostgreSQL 17 with Flyway
 - Kafka with Spring Kafka
-- Angular 22, standalone components
+- Angular 21, standalone components
 - Tests: JUnit 5, AssertJ, Testcontainers
 
 ## Rules

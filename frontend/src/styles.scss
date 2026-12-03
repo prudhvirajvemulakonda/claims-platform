@@ -1,1 +1,276 @@
-/* You can add global styles to this file, and also import other style files */
+/* Plain global styles; no UI library. */
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1d2330;
+  --muted: #6b7280;
+  --border: #e3e6ea;
+  --primary: #2457c5;
+  --danger: #b42318;
+  --highlight: #fff8e6;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+h1 {
+  font-size: 1.4rem;
+  margin: 24px 0 12px;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin: 0 0 12px;
+}
+
+a {
+  color: var(--primary);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 24px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+
+  .brand {
+    font-weight: 600;
+  }
+
+  nav {
+    display: flex;
+    gap: 16px;
+
+    a {
+      text-decoration: none;
+      color: var(--muted);
+
+      &.active {
+        color: var(--text);
+        font-weight: 600;
+      }
+    }
+  }
+
+  .user {
+    margin-left: auto;
+    color: var(--muted);
+  }
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  .button {
+    margin-left: auto;
+  }
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+
+  &.narrow {
+    max-width: 480px;
+  }
+
+  &.highlight {
+    background: var(--highlight);
+  }
+
+  &.actions .inline-form {
+    margin-bottom: 10px;
+  }
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+}
+
+button,
+.button {
+  font: inherit;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  align-self: flex-start;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.danger {
+    background: var(--danger);
+  }
+
+  &.link {
+    background: none;
+    color: var(--primary);
+    padding: 0 0 0 8px;
+  }
+}
+
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 16px;
+
+  th,
+  td {
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.92rem;
+  }
+
+  th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .num {
+    text-align: right;
+  }
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 6px 16px;
+  margin: 0;
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.history,
+.list {
+  margin: 0;
+  padding-left: 18px;
+
+  li {
+    margin-bottom: 6px;
+  }
+
+  .muted {
+    margin-right: 8px;
+  }
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+
+  li {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+
+    p {
+      margin: 4px 0 0;
+    }
+  }
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+  background: #fdecea;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+  background: #eef1f5;
+  color: var(--text);
+
+  &.s-under_review,
+  &.s-info_requested {
+    background: #fff1c2;
+  }
+
+  &.s-approved,
+  &.s-closed {
+    background: #dcf5e3;
+  }
+
+  &.s-declined,
+  &.s-withdrawn {
+    background: #fde2e1;
+  }
+}

@@ -67,7 +67,7 @@ Short records of the key decisions, the options considered, and why. One entry p
 - **Status:** Accepted
 - **Context:** CLAIMANT and CLAIMS_OFFICER use the same Angular app. Frontend is lower priority than the backend.
 - **Options considered:** (A) two separate apps; (B) one app with role-based lazy-loaded areas.
-- **Decision:** (B). Angular 22 standalone components, `/claimant` and `/officer` route areas with role guards. Planned slice: claimant submit claim + my claims, officer queue. Skipped if the backend is behind schedule at 2h45.
+- **Decision:** (B). Angular 21 (as generated; not upgraded to 22 for time) standalone components with signals, `/claimant` and `/staff` lazy route areas with role guards. Credentials are kept in memory only; `GET /api/me` checks them and gives the role for routing.
   - Auth: HTTP Basic against seeded users, bcrypt passwords, stateless (no sessions). Stands in for OIDC. Seed passwords come from configuration, not code.
   - Guards are only for UX; the backend enforces roles and that claimants see only their own claims. Another claimant's claim returns 404 for reads and commands alike, so its existence isn't revealed.
   - Claimant responses never include reserves: a case reserve is the insurer's internal estimate. Staff responses do include them.

@@ -1,0 +1,15 @@
+# Test-only overrides. classpath:/config/application.yml is loaded on top of the main application.yml
+# (a test classpath:/application.yml would replace it instead).
+# Kafka is off by default in tests: no poller, no listener, no topic creation, so ITs without a broker
+# don't block on connection attempts. KafkaNotificationIT switches these back on.
+app:
+  outbox:
+    publisher:
+      enabled: false
+  notifications:
+    consumer:
+      enabled: false
+spring:
+  kafka:
+    admin:
+      auto-create: false

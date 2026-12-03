@@ -11,12 +11,38 @@ spring:
     password: ${DB_PASSWORD}
   flyway:
     locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: manual   # the consumer acks only after its DB transaction commits
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate   # Flyway owns the schema; Hibernate only checks the mapping against it.
 
 app:
+  kafka:
+    claims-events-topic: claims.events
+  outbox:
+    publisher:
+      enabled: true          # single instance (ADR-003)
+      poll-interval-ms: 1000
+      batch-size: 50
+      send-timeout-ms: 10000
+  notifications:
+    consumer:
+      enabled: true
   cors:
     allowed-origins: http://localhost:4200
   seed:

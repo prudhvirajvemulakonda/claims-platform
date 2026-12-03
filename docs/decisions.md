@@ -44,7 +44,7 @@ Short records of the key decisions, the options considered, and why. One entry p
   - Officers are not restricted by team or market.
   - Policies are seeded reference data; no coverage or limit checks.
   - Markets: the brief says "6 APAC markets" but doesn't name them. Assumed list: SG, HK, MY, TH, ID, AU, held in a `market` reference table (code, name, default currency) seeded by Flyway; `policy.market` and `claim.market` are FKs to it.
-  - Claim numbers are `CLM-<market>-<year>-<6 digits>` from one DB sequence; the year is the UTC year.
+  - Claim numbers are `CLM-<market>-<year>-<number>` from one DB sequence, zero-padded to at least 6 digits and allowed to grow; the year is the UTC year.
 - **Consequences:** Exposure and workload are strongly consistent and simple to query. **Next step:** a separate `reporting-service` consuming the outbox events into its own read model. Not built now because (1) managers need correct numbers right now, and an event-fed read model would be eventually consistent; (2) it adds a second deployable, schema and consumer for no functional gain at this size; (3) the outbox events already carry what it would need, so extracting it later doesn't need changes to the claims-service.
 
 ### ADR-003: What uses REST and what uses Kafka
@@ -56,7 +56,8 @@ Short records of the key decisions, the options considered, and why. One entry p
   - REST: all claimant and officer commands and queries, including exposure and workload (sync queries on the claims DB).
   - Kafka: domain events (`ClaimSubmitted`, `InformationRequested`, `ClaimApproved`, `ClaimDeclined`, `ClaimClosed`, …). Every state change writes an `outbox_event` row in the same transaction; a scheduled poller publishes and marks it sent. `KafkaTemplate` is never called inside a business transaction.
   - A notification consumer stores claimant notifications (submitted, info requested, approved, declined, closed), exposed at `GET /api/claimant/notifications`. This is how the claimant "receives decisions". It ignores duplicates by recording event ids in `processed_event`.
-- **Consequences:** Delivery is at-least-once, so consumers must be idempotent. Notifications appear with a small delay. The poller is a single point to watch; with more instances it would need `FOR UPDATE SKIP LOCKED`.
+  - Ordering: the poller publishes in `outbox_event.seq` order. `seq` is insert order, not commit order, but per-claim order is still safe: `@Version` on `Claim` stops two transactions on the same claim from both committing, so a claim's events are written one transaction after another. The Kafka key is the claim id, so they stay in order on one partition.
+- **Consequences:** Delivery is at-least-once, so consumers must be idempotent. Notifications appear with a small delay. The poller runs as a single instance; to run more, it would claim rows with `SELECT … FOR UPDATE SKIP LOCKED`.
 
 ### ADR-004: Frontend structure for two user types
 

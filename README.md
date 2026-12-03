@@ -32,14 +32,20 @@ claims-platform/
 
 > To be completed as the build progresses.
 
+Prerequisites: JDK 25 (`JAVA_HOME` must point to it; the build stops with a clear error otherwise) and Docker.
+
 ```bash
 # 1. Infrastructure
 docker compose up -d
 
-# 2. Backend
-cd backend/claims-service && ./mvnw spring-boot:run
+# 2. Local config: copy the example env file (git-ignored; holds DB_PASSWORD)
+cd backend/claims-service && cp .env.example .env
 
-# 3. Frontend
+# 3. Backend (tests use Testcontainers, so Docker must be running)
+./mvnw verify
+./mvnw spring-boot:run
+
+# 4. Frontend (from the repo root)
 cd frontend && npm install && npm start
 ```
 

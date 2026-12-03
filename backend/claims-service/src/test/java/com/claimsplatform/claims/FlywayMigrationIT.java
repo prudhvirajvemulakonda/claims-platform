@@ -36,7 +36,7 @@ class FlywayMigrationIT {
         List<String> versions = jdbc.queryForList(
                 "select version from flyway_schema_history where success order by installed_rank", String.class);
 
-        assertThat(versions).containsExactly("1", "2", "3", "4");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
     }
 
     @Test
@@ -52,9 +52,21 @@ class FlywayMigrationIT {
         String first = jdbc.queryForObject("select next_claim_number('SG')", String.class);
         String second = jdbc.queryForObject("select next_claim_number('HK')", String.class);
 
-        assertThat(first).matches("CLM-SG-\\d{4}-\\d{6}");
-        assertThat(second).matches("CLM-HK-\\d{4}-\\d{6}");
+        // At least 6 digits: another test in this class moves the shared sequence past 999999.
+        assertThat(first).matches("CLM-SG-\\d{4}-\\d{6,}");
+        assertThat(second).matches("CLM-HK-\\d{4}-\\d{6,}");
         assertThat(sequencePart(second)).isEqualTo(sequencePart(first) + 1);
+    }
+
+    @Test
+    void claimNumberGrowsPastSixDigitsWithoutTruncating() {
+        // Only ever moves the sequence forward, so numbers already issued in this run stay unique.
+        jdbc.queryForObject("select setval('claim_number_seq', greatest(999999, last_value)) from claim_number_seq",
+                Long.class);
+
+        String next = jdbc.queryForObject("select next_claim_number('AU')", String.class);
+
+        assertThat(next).matches("CLM-AU-\\d{4}-\\d{7,}");
     }
 
     @Test

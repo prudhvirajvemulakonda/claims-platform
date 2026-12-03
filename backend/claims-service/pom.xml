@@ -76,6 +76,26 @@
                     <jvmArguments>${jvm.timezone}</jvmArguments>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-java</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[25,)</version>
+                                    <message>claims-service needs JDK 25+. Point JAVA_HOME at a JDK 25 install.</message>
+                                </requireJavaVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- Runs *IT classes in the integration-test phase of `mvnw verify`. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

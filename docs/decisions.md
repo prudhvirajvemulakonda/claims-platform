@@ -20,32 +20,50 @@ Short records of the key decisions, the options considered, and why. One entry p
 
 ### ADR-001: Backend stack
 
-- **Status:** Proposed
-- **Context:**
+- **Status:** Accepted
+- **Context:** About 3.5 hours of build time. The domain needs a strict state machine, exact money handling, transactional outbox and solid integration tests against real Postgres and Kafka.
 - **Options considered:** C#/.NET, Java/Spring Boot
-- **Decision:**
-- **Consequences:**
+- **Decision:** Java 25 + Spring Boot (Web, Data JPA, Security, Spring Kafka), PostgreSQL 17 with Flyway, Maven wrapper. Tests with JUnit 5, AssertJ and Testcontainers. Money is `BigDecimal` + ISO currency code; `Claim` uses `@Version` for optimistic locking.
+- **Consequences:** Mature support for every piece we need and fast to scaffold. JPA needs care: status changes only through the state machine (no `setStatus()`), and controllers return record DTOs, never entities.
 
 ### ADR-002: Service boundaries
 
-- **Status:** Proposed
-- **Context:**
-- **Options considered:**
-- **Decision:**
-- **Consequences:**
+- **Status:** Accepted
+- **Context:** Claimants report and track claims; officers assess them and managers need outstanding liability (exposure) and workload. Limited time.
+- **Options considered:** (A) one `claims-service` owning claims, reserves, information requests and notifications; (B) `claims-service` plus a separate `reporting-service` fed by Kafka events.
+- **Decision:** (A). One service, one database. Domain model:
+  - `Claim` (status, assigned officer, currency, cached `outstanding_reserve`, `@Version`), `ClaimStatusHistory`, `InformationRequest`, `Notification`.
+  - Outstanding liability = append-only `ReserveMovement` ledger (INITIAL / ADJUST / PAYMENT / RELEASE). The ledger is the source of truth; `Claim.outstanding_reserve` is a cache updated in the same transaction, so exposure is a cheap `GROUP BY`. Totals are per market and currency, no FX.
+  - Status flow: SUBMITTED → UNDER_REVIEW → (INFO_REQUESTED ⇄ UNDER_REVIEW) → APPROVED → CLOSED, or → DECLINED; claimant can WITHDRAW before a decision. Claimant: submit, answer info request, withdraw. Officer: pick up, request info, adjust reserve, approve, decline, close.
+- **Insurance assumptions:**
+  - One claim = one policy, one incident, in the policy's currency.
+  - "Outstanding liability" = case reserve not yet paid (incurred − paid). No IBNR.
+  - An officer must set an initial reserve when picking up a claim.
+  - Settlement is a single payment; no partial payments.
+  - DECLINED is final (no dispute or reopen). No claimant drafts: creating a claim submits it.
+  - Officers are not restricted by team or market.
+  - Policies are seeded reference data; no coverage or limit checks.
+  - Markets: the brief says "6 APAC markets" but doesn't name them. Assumed list: SG, HK, MY, TH, ID, AU, held in a `market` reference table (code, name, default currency) seeded by Flyway; `policy.market` and `claim.market` are FKs to it.
+  - Claim numbers are `CLM-<market>-<year>-<6 digits>` from one DB sequence; the year is the UTC year.
+- **Consequences:** Exposure and workload are strongly consistent and simple to query. **Next step:** a separate `reporting-service` consuming the outbox events into its own read model. Not built now because (1) managers need correct numbers right now, and an event-fed read model would be eventually consistent; (2) it adds a second deployable, schema and consumer for no functional gain at this size; (3) the outbox events already carry what it would need, so extracting it later doesn't need changes to the claims-service.
 
 ### ADR-003: What uses REST and what uses Kafka
 
-- **Status:** Proposed
-- **Context:**
-- **Options considered:**
-- **Decision:**
-- **Consequences:**
+- **Status:** Accepted
+- **Context:** Commands and queries from the UI need immediate answers. Claimants also need to be told about progress and decisions without the claim transaction depending on Kafka.
+- **Options considered:** (A) REST only; (B) REST for UI, Kafka for domain events via a transactional outbox; (C) publish to Kafka directly from the service layer.
+- **Decision:** (B).
+  - REST: all claimant and officer commands and queries, including exposure and workload (sync queries on the claims DB).
+  - Kafka: domain events (`ClaimSubmitted`, `InformationRequested`, `ClaimApproved`, `ClaimDeclined`, `ClaimClosed`, …). Every state change writes an `outbox_event` row in the same transaction; a scheduled poller publishes and marks it sent. `KafkaTemplate` is never called inside a business transaction.
+  - A notification consumer stores claimant notifications (submitted, info requested, approved, declined, closed), exposed at `GET /api/claimant/notifications`. This is how the claimant "receives decisions". It ignores duplicates by recording event ids in `processed_event`.
+- **Consequences:** Delivery is at-least-once, so consumers must be idempotent. Notifications appear with a small delay. The poller is a single point to watch; with more instances it would need `FOR UPDATE SKIP LOCKED`.
 
 ### ADR-004: Frontend structure for two user types
 
-- **Status:** Proposed
-- **Context:**
-- **Options considered:**
-- **Decision:**
-- **Consequences:**
+- **Status:** Accepted
+- **Context:** CLAIMANT and CLAIMS_OFFICER use the same Angular app. Frontend is lower priority than the backend.
+- **Options considered:** (A) two separate apps; (B) one app with role-based lazy-loaded areas.
+- **Decision:** (B). Angular 22 standalone components, `/claimant` and `/officer` route areas with role guards. Planned slice: claimant submit claim + my claims, officer queue. Skipped if the backend is behind schedule at 2h45.
+  - Auth: HTTP Basic against seeded users, bcrypt passwords, stateless (no sessions). Stands in for OIDC. Seed passwords come from configuration, not code.
+  - Guards are only for UX; the backend enforces roles and that claimants see only their own claims.
+- **Consequences:** One build and shared components. HTTP Basic is not production auth; moving to OIDC changes the security config and the frontend login, not the domain.

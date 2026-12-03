@@ -34,7 +34,7 @@ Short records of the key decisions, the options considered, and why. One entry p
 - **Decision:** (A). One service, one database. Domain model:
   - `Claim` (status, assigned officer, currency, cached `outstanding_reserve`, `@Version`), `ClaimStatusHistory`, `InformationRequest`, `Notification`.
   - Outstanding liability = append-only `ReserveMovement` ledger (INITIAL / ADJUST / PAYMENT / RELEASE). The ledger is the source of truth; `Claim.outstanding_reserve` is a cache updated in the same transaction, so exposure is a cheap `GROUP BY`. Totals are per market and currency, no FX.
-  - Status flow: SUBMITTED → UNDER_REVIEW → (INFO_REQUESTED ⇄ UNDER_REVIEW) → APPROVED → CLOSED, or → DECLINED; claimant can WITHDRAW before a decision. Claimant: submit, answer info request, withdraw. Officer: pick up, request info, adjust reserve, approve, decline, close.
+  - Status flow: SUBMITTED → UNDER_REVIEW → (INFO_REQUESTED ⇄ UNDER_REVIEW) → APPROVED → CLOSED, or → DECLINED; claimant can WITHDRAW before a decision. Claimant: submit, answer info request, withdraw. Officer: pick up, request info, adjust reserve, approve, decline, close. After pick-up only the assigned officer can act on the claim. All allowed moves live in one table (`ClaimStateMachine`); there is no `setStatus()`.
 - **Insurance assumptions:**
   - One claim = one policy, one incident, in the policy's currency.
   - "Outstanding liability" = case reserve not yet paid (incurred − paid). No IBNR.
@@ -46,6 +46,7 @@ Short records of the key decisions, the options considered, and why. One entry p
   - Markets: the brief says "6 APAC markets" but doesn't name them. Assumed list: SG, HK, MY, TH, ID, AU, held in a `market` reference table (code, name, default currency) seeded by Flyway; `policy.market` and `claim.market` are FKs to it.
   - Claim numbers are `CLM-<market>-<year>-<number>` from one DB sequence, zero-padded to at least 6 digits and allowed to grow; the year is the UTC year.
 - **Consequences:** Exposure and workload are strongly consistent and simple to query. **Next step:** a separate `reporting-service` consuming the outbox events into its own read model. Not built now because (1) managers need correct numbers right now, and an event-fed read model would be eventually consistent; (2) it adds a second deployable, schema and consumer for no functional gain at this size; (3) the outbox events already carry what it would need, so extracting it later doesn't need changes to the claims-service.
+  **Next step:** reassign a claim to another officer (e.g. a team lead moving work). Not built; until then a claim stays with the officer who picked it up.
 
 ### ADR-003: What uses REST and what uses Kafka
 

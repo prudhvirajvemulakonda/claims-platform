@@ -11,3 +11,12 @@ spring:
     password: ${DB_PASSWORD}
   flyway:
     locations: classpath:db/migration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema; Hibernate only checks the mapping against it.
+
+app:
+  seed:
+    # Used only by the dev-profile seeder. No default: the seeder refuses to run without it.
+    user-password: ${SEED_USER_PASSWORD:}

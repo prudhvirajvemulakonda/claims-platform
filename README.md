@@ -43,7 +43,7 @@ cd backend/claims-service && cp .env.example .env
 
 # 3. Backend (tests use Testcontainers, so Docker must be running)
 ./mvnw verify
-./mvnw spring-boot:run
+./mvnw spring-boot:run "-Dspring-boot.run.profiles=dev"   # dev profile seeds users and policies
 
 # 4. Frontend (from the repo root)
 cd frontend && npm install && npm start

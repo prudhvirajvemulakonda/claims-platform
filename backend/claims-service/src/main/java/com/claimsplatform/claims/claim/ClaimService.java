@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.claimsplatform.claims.common.Actor;
 import com.claimsplatform.claims.common.Money;
+import com.claimsplatform.claims.common.Role;
 import com.claimsplatform.claims.outbox.OutboxWriter;
 
 import jakarta.persistence.EntityManager;
@@ -48,7 +49,7 @@ public class ClaimService {
 
     @Transactional
     public ClaimSnapshot pickUp(Actor officer, UUID claimId, Money initialReserve) {
-        Claim claim = load(claimId);
+        Claim claim = load(claimId, officer);
         ClaimStatus from = claim.status();
         Instant now = clock.instant();
         entityManager.persist(claim.pickUp(officer, initialReserve, now));
@@ -58,7 +59,7 @@ public class ClaimService {
 
     @Transactional
     public ClaimSnapshot adjustReserve(Actor officer, UUID claimId, Money newReserve, String reason) {
-        Claim claim = load(claimId);
+        Claim claim = load(claimId, officer);
         Instant now = clock.instant();
         Optional<ReserveMovement> movement = claim.adjustReserve(officer, newReserve, reason, now);
         movement.ifPresent(m -> {
@@ -70,7 +71,7 @@ public class ClaimService {
 
     @Transactional
     public ClaimSnapshot requestInfo(Actor officer, UUID claimId, String question) {
-        Claim claim = load(claimId);
+        Claim claim = load(claimId, officer);
         ClaimStatus from = claim.status();
         Instant now = clock.instant();
         entityManager.persist(claim.requestInfo(officer, question, now));
@@ -80,7 +81,7 @@ public class ClaimService {
 
     @Transactional
     public ClaimSnapshot answerInfo(Actor claimant, UUID claimId, String answer) {
-        Claim claim = load(claimId);
+        Claim claim = load(claimId, claimant);
         ClaimStatus from = claim.status();
         Instant now = clock.instant();
         claim.answerInfo(claimant, openRequest(claimId), answer, now);
@@ -90,7 +91,7 @@ public class ClaimService {
 
     @Transactional
     public ClaimSnapshot approve(Actor officer, UUID claimId, Money settlement) {
-        Claim claim = load(claimId);
+        Claim claim = load(claimId, officer);
         ClaimStatus from = claim.status();
         Instant now = clock.instant();
         claim.approve(officer, settlement, now).ifPresent(entityManager::persist);
@@ -100,7 +101,7 @@ public class ClaimService {
 
     @Transactional
     public ClaimSnapshot decline(Actor officer, UUID claimId, String reason) {
-        Claim claim = load(claimId);
+        Claim claim = load(claimId, officer);
         ClaimStatus from = claim.status();
         Instant now = clock.instant();
         claim.decline(officer, reason, now).ifPresent(entityManager::persist);
@@ -109,29 +110,34 @@ public class ClaimService {
     }
 
     @Transactional
-    public ClaimSnapshot close(Actor officer, UUID claimId) {
-        Claim claim = load(claimId);
+    public ClaimSnapshot close(Actor officer, UUID claimId, String note) {
+        Claim claim = load(claimId, officer);
         ClaimStatus from = claim.status();
         Instant now = clock.instant();
         claim.close(officer, now).ifPresent(entityManager::persist);
-        recordMove(claim, from, ClaimAction.CLOSE, officer, null, now);
+        recordMove(claim, from, ClaimAction.CLOSE, officer, note, now);
         return ClaimSnapshot.of(claim);
     }
 
     @Transactional
-    public ClaimSnapshot withdraw(Actor claimant, UUID claimId) {
-        Claim claim = load(claimId);
+    public ClaimSnapshot withdraw(Actor claimant, UUID claimId, String reason) {
+        Claim claim = load(claimId, claimant);
         ClaimStatus from = claim.status();
         Instant now = clock.instant();
         claim.withdraw(claimant, now).ifPresent(entityManager::persist);
-        recordMove(claim, from, ClaimAction.WITHDRAW, claimant, null, now);
+        recordMove(claim, from, ClaimAction.WITHDRAW, claimant, reason, now);
         return ClaimSnapshot.of(claim);
     }
 
     // --- helpers --------------------------------------------------------------------------------
 
-    private Claim load(UUID claimId) {
+    /**
+     * A claimant only ever finds their own claims: someone else's claim is reported exactly like a missing one,
+     * so its existence isn't revealed. {@link Claim} checks ownership again as a second line of defence.
+     */
+    private Claim load(UUID claimId, Actor actor) {
         return Optional.ofNullable(entityManager.find(Claim.class, claimId))
+                .filter(c -> actor.role() != Role.CLAIMANT || c.claimantId().equals(actor.id()))
                 .orElseThrow(() -> new NotFoundException("Claim " + claimId + " not found"));
     }
 

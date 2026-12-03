@@ -33,6 +33,7 @@ Short records of the key decisions, the options considered, and why. One entry p
 - **Options considered:** (A) one `claims-service` owning claims, reserves, information requests and notifications; (B) `claims-service` plus a separate `reporting-service` fed by Kafka events.
 - **Decision:** (A). One service, one database. Domain model:
   - `Claim` (status, assigned officer, currency, cached `outstanding_reserve`, `@Version`), `ClaimStatusHistory`, `InformationRequest`, `Notification`.
+  - Reads and writes are split on purpose: commands go through the JPA aggregate (`Claim` + `ClaimService`, state machine, `@Version`); queries (lists, detail, workload, exposure) are plain SQL via JdbcTemplate returning records, so reporting queries don't bend the domain model.
   - Outstanding liability = append-only `ReserveMovement` ledger (INITIAL / ADJUST / PAYMENT / RELEASE). The ledger is the source of truth; `Claim.outstanding_reserve` is a cache updated in the same transaction, so exposure is a cheap `GROUP BY`. Totals are per market and currency, no FX.
   - Status flow: SUBMITTED → UNDER_REVIEW → (INFO_REQUESTED ⇄ UNDER_REVIEW) → APPROVED → CLOSED, or → DECLINED; claimant can WITHDRAW before a decision. Claimant: submit, answer info request, withdraw. Officer: pick up, request info, adjust reserve, approve, decline, close. After pick-up only the assigned officer can act on the claim. All allowed moves live in one table (`ClaimStateMachine`); there is no `setStatus()`.
 - **Insurance assumptions:**
@@ -67,5 +68,8 @@ Short records of the key decisions, the options considered, and why. One entry p
 - **Options considered:** (A) two separate apps; (B) one app with role-based lazy-loaded areas.
 - **Decision:** (B). Angular 22 standalone components, `/claimant` and `/officer` route areas with role guards. Planned slice: claimant submit claim + my claims, officer queue. Skipped if the backend is behind schedule at 2h45.
   - Auth: HTTP Basic against seeded users, bcrypt passwords, stateless (no sessions). Stands in for OIDC. Seed passwords come from configuration, not code.
-  - Guards are only for UX; the backend enforces roles and that claimants see only their own claims.
+  - Guards are only for UX; the backend enforces roles and that claimants see only their own claims. Another claimant's claim returns 404 for reads and commands alike, so its existence isn't revealed.
+  - Claimant responses never include reserves: a case reserve is the insurer's internal estimate. Staff responses do include them.
+  - Every POST/PUT takes a JSON body, even moves with nothing to send (withdraw, close take an optional `{"note": …}`, saved as the history reason). This keeps the `application/json` rule without exceptions, and Swagger then sends the header too.
+  - CSRF protection is off. That is safe only because our clients (Angular, Swagger) set the `Authorization` header themselves; browsers cache Basic credentials after a native login popup and then send them automatically, which would make CSRF possible. So a 401 has no `WWW-Authenticate: Basic` header (no popup, just a problem+json body), and every POST/PUT requires `Content-Type: application/json`, which a cross-site form can't send without a CORS preflight. CORS allows only `http://localhost:4200`.
 - **Consequences:** One build and shared components. HTTP Basic is not production auth; moving to OIDC changes the security config and the frontend login, not the domain.

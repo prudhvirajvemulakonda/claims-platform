@@ -57,6 +57,12 @@ cd frontend && npm install && npm start
 
 > To be completed.
 
+### Known gaps
+
+- No unit `ClaimTest` for these `Claim` rules: a reserve in the wrong currency, a non-positive reserve, a non-assigned officer acting on a claim, `adjustReserve`, and `withdraw`.
+- No `ConcurrentUpdateIT` (two concurrent moves on one claim: one fails on `@Version`, exactly one history row and one outbox row).
+- No `DevSeederIT` (seeder is idempotent and stores bcrypt hashes; checked manually only).
+
 ## Time spent
 
 | Session | Start | End | Notes |

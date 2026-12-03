@@ -61,7 +61,7 @@ class ClaimFlowIT {
         claims.approve(officer, claim.id(), Money.of("4200", "SGD"));
         assertStep(claim.id(), ClaimStatus.APPROVED, "4200.00");
 
-        claims.close(officer, claim.id());
+        claims.close(officer, claim.id(), null);
         assertStep(claim.id(), ClaimStatus.CLOSED, "0.00");
 
         assertThat(history(claim.id())).containsExactly(
@@ -105,7 +105,7 @@ class ClaimFlowIT {
         claims.requestInfo(officer, claim.id(), "Photo of the damage?");
 
         assertThatThrownBy(() -> claims.answerInfo(stranger, claim.id(), "not mine to answer"))
-                .isInstanceOf(ActionNotPermittedException.class);
+                .isInstanceOf(NotFoundException.class);
 
         assertStep(claim.id(), ClaimStatus.INFO_REQUESTED, "300.00");
         assertThat(jdbc.queryForObject(

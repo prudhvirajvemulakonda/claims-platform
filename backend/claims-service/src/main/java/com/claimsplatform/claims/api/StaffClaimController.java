@@ -19,6 +19,7 @@ import com.claimsplatform.claims.common.Actor;
 import com.claimsplatform.claims.query.ClaimQueryService;
 import com.claimsplatform.claims.query.ExposureRow;
 import com.claimsplatform.claims.query.PageResponse;
+import com.claimsplatform.claims.query.StaffClaimDetail;
 import com.claimsplatform.claims.query.StaffClaimSummary;
 import com.claimsplatform.claims.query.WorkloadRow;
 
@@ -50,6 +51,11 @@ public class StaffClaimController {
                                                 @RequestParam(defaultValue = "0") @Min(0) int page,
                                                 @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return queries.claimsAssignedTo(actor, page, size);
+    }
+
+    @GetMapping("/claims/{id}")
+    public StaffClaimDetail claim(@PathVariable UUID id) {
+        return queries.staffClaim(id);
     }
 
     @PostMapping(path = "/claims/{id}/pick-up", consumes = MediaType.APPLICATION_JSON_VALUE)

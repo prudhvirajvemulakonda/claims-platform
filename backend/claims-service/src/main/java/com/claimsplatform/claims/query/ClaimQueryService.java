@@ -73,7 +73,41 @@ public class ClaimQueryService {
                 .orElseThrow(() -> new NotFoundException("Claim " + claimId + " not found"));
     }
 
+    public List<PolicyView> claimantPolicies(Actor claimant) {
+        return jdbc.query("""
+                select id, policy_number, line, market, currency from policy
+                where holder_id = ? order by policy_number
+                """, (rs, i) -> new PolicyView(uuid(rs, "id"), rs.getString("policy_number"), rs.getString("line"),
+                rs.getString("market"), rs.getString("currency")), claimant.id());
+    }
+
     // --- staff ----------------------------------------------------------------------------------
+
+    public StaffClaimDetail staffClaim(UUID claimId) {
+        List<ClaimantClaimDetail.StatusChange> history = jdbc.query("""
+                select from_status, to_status, reason, occurred_at
+                from claim_status_history where claim_id = ? order by id
+                """, (rs, i) -> new ClaimantClaimDetail.StatusChange(rs.getString("from_status"),
+                rs.getString("to_status"), rs.getString("reason"), instant(rs, "occurred_at")), claimId);
+
+        return jdbc.query("""
+                        select c.id, c.claim_number, p.policy_number, c.status, c.market, c.line, c.incident_date,
+                               c.description, c.claimant_id, c.assigned_officer_id, c.outstanding_reserve,
+                               c.currency, c.submitted_at, c.status_changed_at,
+                               (select r.question from information_request r
+                                where r.claim_id = c.id and r.status = 'OPEN') as open_question
+                        from claim c join policy p on p.id = c.policy_id
+                        where c.id = ?
+                        """, (rs, i) -> new StaffClaimDetail(uuid(rs, "id"), rs.getString("claim_number"),
+                        rs.getString("policy_number"), rs.getString("status"), rs.getString("market"),
+                        rs.getString("line"), date(rs, "incident_date"), rs.getString("description"),
+                        uuid(rs, "claimant_id"), uuid(rs, "assigned_officer_id"), rs.getBigDecimal("outstanding_reserve"),
+                        rs.getString("currency"), instant(rs, "submitted_at"), instant(rs, "status_changed_at"),
+                        rs.getString("open_question"), history), claimId)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Claim " + claimId + " not found"));
+    }
 
     public PageResponse<StaffClaimSummary> unassignedClaims(int page, int size) {
         return staffPage("status = 'SUBMITTED' and assigned_officer_id is null", "submitted_at, id", page, size);

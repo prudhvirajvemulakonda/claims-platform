@@ -140,6 +140,42 @@ class ApiSecurityIT {
                 .andExpect(status().isUnsupportedMediaType());
     }
 
+    @Test
+    void meReturnsTheLoggedInUsersRole() throws Exception {
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, basic(claimantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(claimantA))
+                .andExpect(jsonPath("$.role").value("CLAIMANT"));
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, basic(officer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("CLAIMS_OFFICER"));
+        mvc.perform(get("/api/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void staffClaimDetailIsForStaffOnly() throws Exception {
+        String claimId = submitClaimAsA();
+
+        mvc.perform(get("/api/staff/claims/" + claimId).header(HttpHeaders.AUTHORIZATION, basic(claimantA)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/staff/claims/" + claimId).header(HttpHeaders.AUTHORIZATION, basic(officer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUBMITTED"))
+                .andExpect(jsonPath("$.history.length()").value(1));
+    }
+
+    @Test
+    void claimantSeesOnlyOwnPolicies() throws Exception {
+        mvc.perform(get("/api/claimant/policies").header(HttpHeaders.AUTHORIZATION, basic(claimantA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(policyOfA.toString()));
+        mvc.perform(get("/api/claimant/policies").header(HttpHeaders.AUTHORIZATION, basic(claimantB)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     // --- helpers --------------------------------------------------------------------------------
 
     private String submitClaimAsA() throws Exception {

@@ -36,6 +36,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error")
                         .permitAll()
+                        .requestMatchers("/api/me").authenticated()
                         .requestMatchers("/api/claimant/**").hasRole("CLAIMANT")
                         .requestMatchers("/api/staff/**").hasRole("CLAIMS_OFFICER")
                         .anyRequest().denyAll())
